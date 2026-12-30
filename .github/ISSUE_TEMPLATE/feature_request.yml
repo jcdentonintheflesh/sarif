@@ -1,0 +1,26 @@
+name: Feature request
+description: A country rule, a loyalty programme or a feature you want Sarif to have
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What are you trying to do?
+      description: The trip, booking or stay-limit problem behind the request helps more than the feature itself.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Stay limits (US, Schengen, other countries)
+        - Award search
+        - Points and transfer partners
+        - Trip planner
+        - Install, updates, data and backups
+        - Something else

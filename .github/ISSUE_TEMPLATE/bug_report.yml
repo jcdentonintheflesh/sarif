@@ -1,0 +1,36 @@
+name: Bug report
+description: Something is wrong, broken, or counting days incorrectly
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Leave out real trip dates, API keys and passport details. Made-up dates that show the same problem work fine.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what you saw.
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How do you run Sarif?
+      options:
+        - Desktop app (macOS)
+        - Docker
+        - From source (npm run dev)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Shown at the bottom of the app. For source or Docker, the date you last pulled also works.
+      placeholder: v1.3.0
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Screenshots (check them for personal data first), error text, browser or macOS version.

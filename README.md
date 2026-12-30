@@ -102,7 +102,7 @@ Everything works without API keys. Award search and live prices light up once yo
 Your trips, points, API keys and settings are stored on your device. Nothing leaves your machine.
 
 - **Docker:** Data persists in a Docker volume (`sarif_data`). Survives container restarts and rebuilds.
-- **Source:** Data saved to `server/data.json`. Survives browser clears and restarts.
+- **Source:** Data saved to `app/data/data.json`. Survives browser clears and restarts. Before v1.3 this file sat in `app/server/`; it is copied across the first time you start a newer version, and the old file is left in place.
 - **Desktop app:** Data in your OS app data directory. Survives app updates.
 
 API keys are stored in a separate file from trip data, so exporting a backup never leaks your keys.
@@ -114,9 +114,17 @@ API keys are stored in a separate file from trip data, so exporting a backup nev
 - `docker compose down -v` (removes volumes, so don't use `-v` unless you mean it)
 - Uninstalling the desktop app without exporting first
 
+## Feedback
+
+Found a bug, or a day count that looks wrong? [Open an issue](https://github.com/jcdentonintheflesh/sarif/issues/new/choose). Use made-up dates, not your real trips.
+
+Questions, ideas and "here is how I use it" go in [Discussions](https://github.com/jcdentonintheflesh/sarif/discussions). For anything else I'm [@vxdenton](https://x.com/vxdenton) on X.
+
+To hear about new versions, click **Watch > Custom > Releases** at the top of the repo page. Docker and source installs do not update themselves.
+
 ## Affiliate links
 
-Cash-fare results link out to [Aviasales](https://www.aviasales.com) (via Travelpayouts). Bookings made through those links earn a small referral commission for the maintainer — at **no extra cost to you**, and it never changes the price you pay. This is what funds Sarif's development and API bills. The affiliate marker is a public attribution tag (you can see it in the link's `?marker=` parameter) and ships in every build. If you're self-hosting and want bookings credited to your own account instead, set `TRAVELPAYOUTS_MARKER` in `app/.env`. No personal data is ever sent — these are plain outbound links you choose to click.
+Cash-fare results link out to [Aviasales](https://www.aviasales.com) (via Travelpayouts). Bookings made through those links earn a small referral commission for the maintainer at **no extra cost to you**, and it never changes the price you pay. This is what funds Sarif's development and API bills. The affiliate marker is a public attribution tag (you can see it in the link's `?marker=` parameter) and ships in every build. If you're self-hosting and want bookings credited to your own account instead, set `TRAVELPAYOUTS_MARKER` in `app/.env`. No personal data is ever sent: these are plain outbound links you choose to click.
 
 ## Stack
 
