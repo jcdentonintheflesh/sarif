@@ -1,6 +1,13 @@
-import { differenceInDays, parseISO, isWithinInterval, subDays, addDays, format, min, max } from 'date-fns';
+import { differenceInDays, parseISO, subDays, addDays, startOfDay } from 'date-fns';
 
-const today = () => new Date();
+// Midnight, so results do not shift with the time of day the app is opened.
+const today = () => startOfDay(new Date());
+
+// First day of a rolling window that ends on `end` and is `windowDays` long,
+// counting `end` itself. A 180-day window is the end date plus the 179 before it.
+export function windowStartFor(end, windowDays) {
+  return subDays(end, windowDays - 1);
+}
 
 // Clamp a date to [start, end]
 function clamp(d, lo, hi) {
@@ -10,14 +17,17 @@ function clamp(d, lo, hi) {
 // Days spent in a zone within a specific date range [windowStart, windowEnd]
 // Inclusive: both arrival and departure day count (how border agencies calculate)
 export function daysInWindow(trips, windowStart, windowEnd) {
+  // Whole days only: a bound carrying a time of day would drop a day to truncation.
+  const ws = startOfDay(windowStart);
+  const we = startOfDay(windowEnd);
   let total = 0;
   for (const trip of trips) {
     const arrival = parseISO(trip.arrival);
     const departure = trip.departure ? parseISO(trip.departure) : today();
     // Skip trips entirely outside the window
-    if (departure < windowStart || arrival > windowEnd) continue;
-    const lo = clamp(arrival, windowStart, windowEnd);
-    const hi = clamp(departure, windowStart, windowEnd);
+    if (departure < ws || arrival > we) continue;
+    const lo = clamp(arrival, ws, we);
+    const hi = clamp(departure, ws, we);
     const days = differenceInDays(hi, lo) + 1;
     if (days > 0) total += days;
   }
@@ -29,7 +39,7 @@ export function daysInWindow(trips, windowStart, windowEnd) {
 // limitDays: max allowed days in that window (90 for ESTA, 183 for "less than half a year")
 export function rollingWindowStatus(trips, windowDays = 180, limitDays = 90) {
   const end = today();
-  const start = subDays(end, windowDays);
+  const start = windowStartFor(end, windowDays);
   const days = daysInWindow(trips, start, end);
   const remaining = limitDays - days;
   const pct = Math.min(100, (days / limitDays) * 100);
@@ -38,7 +48,7 @@ export function rollingWindowStatus(trips, windowDays = 180, limitDays = 90) {
   if (remaining <= 0) {
     for (let i = 1; i <= windowDays; i++) {
       const futureDate = addDays(end, i);
-      const futureStart = subDays(futureDate, windowDays);
+      const futureStart = windowStartFor(futureDate, windowDays);
       const futureDays = daysInWindow(trips, futureStart, futureDate);
       if (futureDays < limitDays) {
         safeEntry = futureDate;
@@ -50,7 +60,8 @@ export function rollingWindowStatus(trips, windowDays = 180, limitDays = 90) {
   return { days, remaining, pct, windowStart: start, windowEnd: end, safeEntry, limitDays, windowDays };
 }
 
-// Days in US per calendar year
+// Days in US per calendar year. Inclusive, like daysInWindow: the IRS counts any
+// day with physical presence, so arrival and departure days both count.
 export function daysByYear(trips) {
   const yearMap = {};
   for (const trip of trips) {
@@ -63,7 +74,7 @@ export function daysByYear(trips) {
       const yEnd = new Date(y, 11, 31);
       const lo = clamp(arrival, yStart, yEnd);
       const hi = clamp(departure, yStart, yEnd);
-      const days = differenceInDays(hi, lo);
+      const days = differenceInDays(hi, lo) + 1;
       if (days > 0) yearMap[y] = (yearMap[y] || 0) + days;
     }
   }
@@ -81,7 +92,7 @@ export function currentStay(trips) {
 // Recommended exit date: leave before hitting 90 days in rolling window
 export function recommendedExitDate(trips) {
   const end = today();
-  const start = subDays(end, 180);
+  const start = windowStartFor(end, 180);
   const days = daysInWindow(trips, start, end);
   const remaining = 90 - days;
   if (remaining <= 5) return { date: addDays(end, 0), urgent: true, daysLeft: remaining };
@@ -118,7 +129,7 @@ export function computedTrips(trips) {
     const departure = t.departure ? parseISO(t.departure) : today();
     return {
       ...t,
-      durationDays: differenceInDays(departure, arrival),
+      durationDays: differenceInDays(departure, arrival) + 1, // inclusive, matches the trackers
       isActive: !t.departure,
     };
   }).sort((a, b) => new Date(b.arrival) - new Date(a.arrival)); // Most recent first

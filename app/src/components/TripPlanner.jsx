@@ -1,15 +1,15 @@
 import { useState } from 'react';
-import { parseISO, differenceInDays, subDays, format, startOfYear } from 'date-fns';
+import { parseISO, differenceInDays, format, startOfYear } from 'date-fns';
 import { CalendarDays, AlertTriangle, CheckCircle, Plus, X, Info, ArrowRight } from 'lucide-react';
-import { daysInWindow } from '../utils/calculations';
+import { daysInWindow, windowStartFor } from '../utils/calculations';
 
 function calcStats(usTrips, schTrips, refDate) {
   const ref = refDate;
   return {
-    us365:  daysInWindow(usTrips,  subDays(ref, 365),    ref),
-    us180:  daysInWindow(usTrips,  subDays(ref, 180),    ref),
+    us365:  daysInWindow(usTrips,  windowStartFor(ref, 365), ref),
+    us180:  daysInWindow(usTrips,  windowStartFor(ref, 180), ref),
     usYear: daysInWindow(usTrips,  startOfYear(ref),     ref),
-    sch:    daysInWindow(schTrips, subDays(ref, 180),    ref),
+    sch:    daysInWindow(schTrips, windowStartFor(ref, 180), ref),
     year:   ref.getFullYear(),
   };
 }
