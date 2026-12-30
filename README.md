@@ -27,7 +27,7 @@ Easiest way to get started. One file, no terminal needed.
 
 Windows support is coming soon.
 
-Everything runs on your machine with no account, no cloud and no tracking.
+Everything runs on your own machine, and nothing is sent anywhere.
 
 > **macOS security warning:** The app isn't notarized yet (standard for open-source apps outside the App Store). On first launch, macOS will block it. To open:
 >
@@ -99,7 +99,7 @@ Everything works without API keys. Award search and live prices light up once yo
 
 ## Your data
 
-All data is stored locally on your device — trips, points, API keys, and settings. Nothing leaves your machine.
+Your trips, points, API keys and settings are stored on your device. Nothing leaves your machine.
 
 - **Docker:** Data persists in a Docker volume (`sarif_data`). Survives container restarts and rebuilds.
 - **Source:** Data saved to `server/data.json`. Survives browser clears and restarts.
@@ -111,7 +111,7 @@ API keys are stored in a separate file from trip data, so exporting a backup nev
 
 **Things that will delete your data:**
 - Clicking "Start fresh" in Settings
-- `docker compose down -v` (removes volumes — don't use `-v` unless you mean it)
+- `docker compose down -v` (removes volumes, so don't use `-v` unless you mean it)
 - Uninstalling the desktop app without exporting first
 
 ## Affiliate links
