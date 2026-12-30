@@ -3,10 +3,22 @@ import { format, parseISO } from 'date-fns';
 import { computedTrips } from '../utils/calculations';
 import { Plus, X, Trash2, Pencil, Check } from 'lucide-react';
 
+// Zone select values: 'US', 'Schengen', ZONE_PREFIX + label for existing
+// countries, or OTHER to type a new one.
+const ZONE_PREFIX = 'country:';
+const OTHER = '__other';
+
+function zoneBadge(trip) {
+  if (trip._custom) return 'bg-slate-500/15 text-slate-300';
+  return trip._zone === 'Schengen' ? 'bg-emerald-500/15 text-emerald-400' : 'bg-blue-500/15 text-blue-400';
+}
+
 export default function TripHistory({
   trips, onAdd, onRemove, onUpdate, onClear, homeAirport, zone = 'US',
   // Combined mode props (Trip History tab showing both zones)
   combined = false, schengenTrips, onAddSchengen, onRemoveSchengen, onUpdateSchengen, onClearSchengen,
+  // Other countries (custom zones), combined mode only
+  customZones = [], onAddCountry, onRemoveCustom, onUpdateCustom, onClearCustom,
 }) {
   const [showForm,    setShowForm]    = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -18,6 +30,7 @@ export default function TripHistory({
     departure: '',
     entryPort: homeAirport || '',
     zone: defaultZone,
+    country: '',
   });
 
   // In combined mode, merge both arrays with source tags for routing removes
@@ -25,6 +38,7 @@ export default function TripHistory({
     ? [
         ...trips.map((t, i) => ({ ...t, _zone: 'US', _idx: i })),
         ...(schengenTrips || []).map((t, i) => ({ ...t, _zone: 'Schengen', _idx: i })),
+        ...customZones.flatMap((z, zi) => z.trips.map((t, i) => ({ ...t, _zone: z.label, _custom: true, _zi: zi, _idx: i }))),
       ]
     : trips.map((t, i) => ({ ...t, _zone: zone, _idx: i }));
 
@@ -34,19 +48,26 @@ export default function TripHistory({
   function handleSubmit(e) {
     e.preventDefault();
     if (form.departure && form.departure < form.arrival) return;
-    const tripData = { ...form, departure: form.departure || null };
-    if (combined && form.zone === 'Schengen') {
+    const { country, ...rest } = form;
+    const tripData = { ...rest, departure: form.departure || null };
+    if (combined && form.zone === OTHER) {
+      if (!country.trim()) return;
+      onAddCountry(country, tripData);
+    } else if (combined && form.zone.startsWith(ZONE_PREFIX)) {
+      onAddCountry(form.zone.slice(ZONE_PREFIX.length), tripData);
+    } else if (combined && form.zone === 'Schengen') {
       onAddSchengen(tripData);
     } else {
       onAdd(tripData);
     }
-    setForm({ arrival: '', departure: '', entryPort: homeAirport || '', zone: defaultZone });
+    setForm({ arrival: '', departure: '', entryPort: homeAirport || '', zone: defaultZone, country: '' });
     setShowForm(false);
   }
 
   function handleRemove(trip) {
     if (combined) {
-      if (trip._zone === 'Schengen') onRemoveSchengen(trip._idx);
+      if (trip._custom) onRemoveCustom(trip._zi, trip._idx);
+      else if (trip._zone === 'Schengen') onRemoveSchengen(trip._idx);
       else onRemove(trip._idx);
     } else {
       onRemove(trip._idx);
@@ -69,7 +90,8 @@ export default function TripHistory({
       entryPort: editForm.entryPort,
     };
     if (combined) {
-      if (trip._zone === 'Schengen') onUpdateSchengen(trip._idx, data);
+      if (trip._custom) onUpdateCustom(trip._zi, trip._idx, data);
+      else if (trip._zone === 'Schengen') onUpdateSchengen(trip._idx, data);
       else onUpdate(trip._idx, data);
     } else {
       onUpdate(trip._idx, data);
@@ -81,6 +103,7 @@ export default function TripHistory({
     if (confirmClear) {
       onClear();
       if (combined && onClearSchengen) onClearSchengen();
+      if (combined && onClearCustom) onClearCustom();
       setConfirmClear(false);
     } else {
       setConfirmClear(true);
@@ -176,7 +199,20 @@ export default function TripHistory({
                 >
                   <option value="US">US</option>
                   <option value="Schengen">Schengen</option>
+                  {customZones.map(z => (
+                    <option key={z.label} value={ZONE_PREFIX + z.label}>{z.label}</option>
+                  ))}
+                  <option value={OTHER}>Other country…</option>
                 </select>
+                {form.zone === OTHER && (
+                  <input
+                    type="text" required autoFocus maxLength={50}
+                    value={form.country}
+                    placeholder="Country name"
+                    onChange={e => setForm(f => ({ ...f, country: e.target.value }))}
+                    className="mt-2 w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-blue-500 transition-colors duration-150"
+                  />
+                )}
               </div>
             ) : (
               <div>
@@ -199,7 +235,7 @@ export default function TripHistory({
           <p className="text-sm text-slate-500">No trips recorded yet.</p>
           <p className="text-xs text-slate-600">
             {combined
-              ? 'Add your US and Schengen trips to start tracking stay limits.'
+              ? 'Add your US, Schengen and other trips to start tracking stay limits.'
               : zone === 'US'
                 ? <>Add your US entry/exit dates from your <a href="https://i94.cbp.dhs.gov" target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline">I-94 history</a>.</>
                 : 'Add your Schengen stays to track the 90/180-day limit.'
@@ -244,11 +280,7 @@ export default function TripHistory({
                     <td className="py-2 pr-2 text-xs text-slate-500">—</td>
                     {combined && (
                       <td className="py-2 pr-2">
-                        <span className={`text-xs font-medium px-1.5 py-0.5 rounded ${
-                          trip._zone === 'Schengen'
-                            ? 'bg-emerald-500/15 text-emerald-400'
-                            : 'bg-blue-500/15 text-blue-400'
-                        }`}>
+                        <span className={`text-xs font-medium px-1.5 py-0.5 rounded ${zoneBadge(trip)}`}>
                           {trip._zone}
                         </span>
                       </td>
@@ -299,11 +331,7 @@ export default function TripHistory({
                     </td>
                     {combined && (
                       <td className="py-2.5 pr-4">
-                        <span className={`text-xs font-medium px-1.5 py-0.5 rounded ${
-                          trip._zone === 'Schengen'
-                            ? 'bg-emerald-500/15 text-emerald-400'
-                            : 'bg-blue-500/15 text-blue-400'
-                        }`}>
+                        <span className={`text-xs font-medium px-1.5 py-0.5 rounded ${zoneBadge(trip)}`}>
                           {trip._zone}
                         </span>
                       </td>

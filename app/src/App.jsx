@@ -20,11 +20,12 @@ import AwardSearch from './components/AwardSearch';
 import TripPlanner from './components/TripPlanner';
 import SetupModal from './components/SetupModal';
 import OnboardingBanner from './components/OnboardingBanner';
-import { Plane, BarChart2, CreditCard, Globe, Search, ChevronRight, Settings, Shield, Flag, Fingerprint, Globe2, MessageSquare, Star } from 'lucide-react';
+import { Plane, BarChart2, CreditCard, Globe, Search, ChevronRight, Settings, Shield, Flag, Fingerprint, Globe2, MessageSquare, Star, Bug } from 'lucide-react';
 import { rollingWindowStatus, substantialPresenceTest } from './utils/calculations';
 import CountUp from './components/CountUp';
 
 const GITHUB_REPO = 'https://github.com/jcdentonintheflesh/sarif';
+const APP_VERSION = __APP_VERSION__;
 
 // Terminal status ribbon: shared status coding + readout cell.
 function limitStatus(days, limit) {
@@ -139,7 +140,14 @@ export default function App() {
   useEffect(() => {
     if (DEMO_MODE) return;
     fetch('/api/data').then(r => r.ok ? r.json() : null).then(data => {
-      if (!data) return; // no server data yet — keep file/localStorage seed
+      if (!data) {
+        // No server file yet. Anything the browser already holds (v1.2 and earlier kept
+        // data only in localStorage) is written to disk now, not on the next edit.
+        if (usTrips.length || schengenTrips.length || points.length || customZones.length) {
+          persistToServer(usTrips, schengenTrips, points, userDestinations, customZones);
+        }
+        return;
+      }
       if (Array.isArray(data.usTrips))          setUsTrips(data.usTrips);
       if (Array.isArray(data.schengenTrips))    setSchengenTrips(data.schengenTrips);
       if (Array.isArray(data.points))           setPoints(data.points);
@@ -211,12 +219,24 @@ export default function App() {
   function updateCustomZoneTrip(zoneIdx, tripIdx, data) {
     setCustomZones(p => p.map((z, i) => i === zoneIdx ? { ...z, trips: z.trips.map((t, ti) => ti === tripIdx ? { ...t, ...data } : t) } : z));
   }
+  // Add a trip to any non-US/Schengen country by name. Reuses an existing zone
+  // (case-insensitive) or creates a log-only one: limitDays 0 = no stay limit tracked.
+  function addTripToCountry(label, trip) {
+    const name = label.trim();
+    if (!name) return;
+    setCustomZones(p => {
+      const idx = p.findIndex(z => z.label.toLowerCase() === name.toLowerCase());
+      if (idx === -1) return [...p, { label: name, trips: [{ ...trip, zone: name }], windowDays: 180, limitDays: 0 }];
+      return p.map((z, i) => i === idx ? { ...z, trips: [...z.trips, { ...trip, zone: z.label }] } : z);
+    });
+  }
+  function clearCustomZoneTrips() { setCustomZones(p => p.map(z => ({ ...z, trips: [] }))); }
 
   function exportData() {
     const data = {
       version: 1,
       exportedAt: new Date().toISOString(),
-      usTrips, schengenTrips, points, userDestinations,
+      usTrips, schengenTrips, points, userDestinations, customZones,
       homeAirport, citizenship,
     };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -242,6 +262,7 @@ export default function App() {
           if (Array.isArray(data.schengenTrips))    setSchengenTrips(data.schengenTrips);
           if (Array.isArray(data.points))           setPoints(data.points);
           if (Array.isArray(data.userDestinations)) setUserDestinations(data.userDestinations);
+          if (Array.isArray(data.customZones))      setCustomZones(data.customZones);
           if (data.homeAirport && typeof data.homeAirport === 'string') {
             setHomeAirport(data.homeAirport);
             localStorage.setItem('sarif_home', data.homeAirport);
@@ -298,7 +319,7 @@ export default function App() {
     }
     // Persist settings to server
     if (!DEMO_MODE) {
-      setTimeout(() => persistToServer(usTrips, schengenTrips, points, userDestinations), 100);
+      setTimeout(() => persistToServer(usTrips, schengenTrips, points, userDestinations, customZones), 100);
     }
   }
 
@@ -449,7 +470,7 @@ export default function App() {
                     label={zone.label}
                     trips={zone.trips}
                     windowDays={zone.windowDays || 180}
-                    limitDays={zone.limitDays || 90}
+                    limitDays={zone.limitDays ?? 90}
                     onAdd={(trip) => addCustomZoneTrip(i, trip)}
                   />
                 ))}
@@ -504,6 +525,11 @@ export default function App() {
             onUpdateSchengen={updateSchengenTrip}
             onClear={clearUsTrips}
             onClearSchengen={clearSchengenTrips}
+            customZones={customZones}
+            onAddCountry={addTripToCountry}
+            onRemoveCustom={removeCustomZoneTrip}
+            onUpdateCustom={updateCustomZoneTrip}
+            onClearCustom={clearCustomZoneTrips}
             homeAirport={homeAirport}
             combined
           />
@@ -550,9 +576,18 @@ export default function App() {
             className="flex items-center gap-1 text-slate-500 hover:text-slate-300 transition-colors">
             <MessageSquare size={11} /> Feedback &amp; Q&amp;A
           </a>
+          <a href={`${GITHUB_REPO}/issues/new/choose`} target="_blank" rel="noopener noreferrer"
+            className="flex items-center gap-1 text-slate-500 hover:text-slate-300 transition-colors">
+            <Bug size={11} /> Report a bug
+          </a>
           <a href={GITHUB_REPO} target="_blank" rel="noopener noreferrer"
             className="flex items-center gap-1 text-slate-500 hover:text-slate-300 transition-colors">
             <Star size={11} /> Star on GitHub
+          </a>
+          <span className="text-slate-700">·</span>
+          <a href={`${GITHUB_REPO}/releases`} target="_blank" rel="noopener noreferrer"
+            className="font-mono text-slate-600 hover:text-slate-300 transition-colors">
+            v{APP_VERSION}
           </a>
         </div>
       </div>

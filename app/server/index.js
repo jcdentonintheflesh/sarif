@@ -4,6 +4,7 @@ import cors from 'cors';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { attachRoutes } from './routes.js';
+import { prepareDataDir } from './dataDir.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const IS_PROD = process.env.NODE_ENV === 'production';
@@ -12,8 +13,12 @@ const app  = express();
 const PORT = process.env.PORT || 3001;
 const BIND = IS_PROD ? '0.0.0.0' : '127.0.0.1';
 
-// In production (Docker), data lives in a mounted volume at /app/data
-const dataDir = IS_PROD ? '/app/data' : __dirname;
+// One data location for every runtime. In Docker WORKDIR is /app and the server
+// sits at /app/server, so this resolves to /app/data (the mounted volume); run natively
+// it resolves to app/data. Previously prod and dev used different paths and silently
+// diverged. Override with DATA_DIR if needed. Data from the old server/ location is
+// copied across on first start, see dataDir.js.
+const dataDir = prepareDataDir(__dirname);
 
 app.use(cors({ origin: process.env.CORS_ORIGIN || /^https?:\/\/(localhost|127\.0\.0\.1):\d+$/ }));
 app.use(express.json({ limit: '1mb' }));

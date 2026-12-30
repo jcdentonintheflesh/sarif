@@ -3,7 +3,9 @@ import { format } from 'date-fns';
 import { Globe, Plus, AlertTriangle } from 'lucide-react';
 
 export default function ZoneTracker({ label, trips, onAdd, windowDays = 180, limitDays = 90, color = 'emerald', info }) {
-  const win = rollingWindowStatus(trips, windowDays, limitDays);
+  // limitDays 0 = log-only country (no stay rule), e.g. a passport country
+  const hasLimit = limitDays > 0;
+  const win = rollingWindowStatus(trips, windowDays, hasLimit ? limitDays : windowDays);
   const statusColor = win.pct >= 90 ? 'text-red-400' : win.pct >= 70 ? 'text-yellow-400' : `text-${color}-400`;
   const barColor = win.pct >= 90 ? 'bg-red-500' : win.pct >= 70 ? 'bg-yellow-500' : `bg-${color}-500`;
   const isEmpty = trips.length === 0;
@@ -13,7 +15,7 @@ export default function ZoneTracker({ label, trips, onAdd, windowDays = 180, lim
     <div className="term-panel p-5 space-y-4">
       <div className="flex items-center justify-between">
         <h3 className="section-title">{label}</h3>
-        <span className="text-xs text-slate-500">{limitDays}/{windowDays} day rule</span>
+        <span className="text-xs text-slate-500">{hasLimit ? `${limitDays}/${windowDays} day rule` : 'No stay limit'}</span>
       </div>
 
       {activeTrip && (
@@ -42,6 +44,11 @@ export default function ZoneTracker({ label, trips, onAdd, windowDays = 180, lim
               <Plus size={12} /> Add your first trip
             </button>
           )}
+        </div>
+      ) : !hasLimit ? (
+        <div className="flex justify-between text-sm">
+          <span className="text-slate-400">Last {windowDays} days</span>
+          <span className="font-mono font-semibold text-slate-300">{win.days} days</span>
         </div>
       ) : (
         <div className="space-y-2">
